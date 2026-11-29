@@ -156,7 +156,7 @@ Action taken to prevent it happening again: _______________
 Reported by: ________   Manager: ________   Signature: ________`}]}
 
 let D, sess;
-function load(){try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!D||D.v!==1){D=seed();save()}
+function load(){try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!D||D.v!==1){D=seed();save()}if(!D.mk){D.mk=seedMk();save()}
   try{sess=JSON.parse(localStorage.getItem(SKEY))}catch(e){}sess=sess||{role:'owner',who:'',co:'all'}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}}
 function saveSess(){try{localStorage.setItem(SKEY,JSON.stringify(sess))}catch(e){}}
@@ -179,8 +179,8 @@ const formData=f=>Object.fromEntries(new FormData(f).entries());
 
 /* ---------- navigation ---------- */
 const NAV={
-  owner:[['dashboard','📊','Dashboard'],['companies','🏢','Companies'],['staff','👥','Staff'],['hiring','🧲','Hiring'],['roster','📅','Roster'],['timesheets','⏱️','Timesheets'],['pay','💵','Pay'],['money','📈','Money'],['docs','📄','Documents']],
-  manager:[['dashboard','📊','Dashboard'],['staff','👥','Staff'],['hiring','🧲','Hiring'],['roster','📅','Roster'],['timesheets','⏱️','Timesheets'],['pay','💵','Pay'],['money','📈','Money'],['docs','📄','Documents']],
+  owner:[['dashboard','📊','Dashboard'],['companies','🏢','Companies'],['staff','👥','Staff'],['hiring','🧲','Hiring'],['roster','📅','Roster'],['timesheets','⏱️','Timesheets'],['pay','💵','Pay'],['money','📈','Money'],['marketing','📣','Marketing'],['docs','📄','Documents']],
+  manager:[['dashboard','📊','Dashboard'],['staff','👥','Staff'],['hiring','🧲','Hiring'],['roster','📅','Roster'],['timesheets','⏱️','Timesheets'],['pay','💵','Pay'],['money','📈','Money'],['marketing','📣','Marketing'],['docs','📄','Documents']],
   staff:[['me','🏠','My shifts'],['clock','⏱️','Clock in'],['myleave','🌴','Leave'],['docs','📄','Policies']]};
 function badges(){const b={};const cs=scopeCos();
   b.hiring=D.cands.filter(c=>c.stage==='Applied'&&cs.includes((D.jobs.find(j=>j.id===c.job)||{}).co)).length;
@@ -197,7 +197,7 @@ function renderNav(route){const b=badges();const items=NAV[sess.role];
 function setRole(role,who){sess.role=role;sess.who=who||(role==='manager'?D.companies[0].id:role==='staff'?D.staff[0].id:'');saveSess();location.hash=role==='staff'?'#me':'#dashboard';route()}
 $('#role').onchange=e=>setRole(e.target.value);
 $('#who').onchange=e=>{sess.who=e.target.value;saveSess();route()};
-$('#reset').onclick=()=>{if(confirm('Reset all demo data back to the start?')){D=seed();save();toast('Demo data reset');route()}};
+$('#reset').onclick=()=>{if(confirm('Reset all demo data back to the start?')){D=seed();D.mk=seedMk();save();toast('Demo data reset');route()}};
 
 function mobRole(){return `<div class="mob-role"><select class="f" onchange="H.setRole(this.value)">${['owner','manager','staff'].map(r=>`<option value="${r}" ${sess.role===r?'selected':''}>View as ${r}</option>`).join('')}</select>
 ${sess.role==='manager'?`<select class="f" onchange="H.who(this.value)">${D.companies.map(c=>`<option value="${c.id}" ${sess.who===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>`:''}
@@ -345,6 +345,170 @@ V.myleave=()=>{const s=st(sess.who);const mine=D.leave.filter(l=>l.staff===s.id)
 V.careers=()=>{const jobs=D.jobs.filter(j=>j.open);return `<div class="public"><div class="hero"><h1>Work with us</h1><p>Join the teams at ${D.companies.map(c=>esc(c.name)).join(', ')} in Darwin.</p></div>
  ${jobs.map(j=>`<div class="card" style="margin-bottom:12px"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${esc(j.title)}</h2><p class="small muted">${coDot(j.co)} · ${esc(co(j.co).address)} · ${esc(j.type)} · ${esc(j.pay)}</p></div><button class="btn" onclick="H.apply('${j.id}')">Apply</button></div><p>${esc(j.desc)}</p></div>`).join('')||'<p>No open jobs right now — check back soon.</p>'}
  <p class="small muted">Demo careers page. Applications go straight into the Hiring board in Owner Hub. <a href="#dashboard">Back to Owner Hub</a></p></div>`};
+
+/* ---------- MARKETING ---------- */
+const OPEN={c1:{d:[9,18],sat:[9,17],sun:[10,16]},c2:{d:[8,20],sat:[8,20],sun:[9,18]},c3:{d:[6,15],sat:[7,15],sun:[7,14]}};
+const hoursOf=(c,i)=>{const o=OPEN[c]||{d:[9,17],sat:[9,17],sun:[10,16]};return i===5?o.sat:i===6?o.sun:o.d};
+function traffic(c,i,h){ // demo foot-traffic curve 0..1
+  const g=(x,m,s)=>Math.exp(-((x-m)**2)/(2*s*s));let v;
+  if(c==='c3')v=.9*g(h,8,1.3)+.7*g(h,12.5,1)+.15;else if(c==='c2')v=.5*g(h,10,1.5)+.9*g(h,17.5,1.3)+.15;else v=.8*g(h,13,1.8)+.2;
+  if(i>=5)v*=c==='c1'?1.5:1.25;if(i===1||i===2)v*=.8;return v}
+function slowBlock(c){let best=null;let avg=0,n=0;for(let i=0;i<7;i++){const [a,b]=hoursOf(c,i);for(let h=a;h<b;h++){avg+=traffic(c,i,h);n++}}avg/=n;
+  for(let i=0;i<5;i++){const [a,b]=hoursOf(c,i);for(let h=a+1;h<b-2;h++){const v=(traffic(c,i,h)+traffic(c,i,h+1))/2;if(!best||v<best.v)best={i,h,v}}}best.pct=Math.round((1-best.v/avg)*100);return best}
+function staffOn(c,date,from,to){return D.shifts.filter(s=>s.co===c&&s.date===date&&toMin(s.start)<to*60&&toMin(s.end)>from*60).length}
+function nextDateFor(i){const t=new Date();const d=(i-((t.getDay()+6)%7)+7)%7||7;return iso(addDays(t,d))}
+const hh=h=>fmtT(pad(Math.floor(h))+':'+pad(Math.round((h%1)*60)));
+function events(){const t=new Date(),y=t.getFullYear(),out=[];
+  const nth=(m,dow,n)=>{const d=new Date(y,m,1);let c=0;while(true){if(d.getDay()===dow&&++c===n)return iso(d);d.setDate(d.getDate()+1)}};
+  const lastFri=m=>{const d=new Date(y,m+1,0);while(d.getDay()!==5)d.setDate(d.getDate()-1);return iso(d)};
+  const fixed=[['Christmas',11,25,['c1','c2','c3'],'Gift guides, festive hampers, Christmas hours'],['Boxing Day sales',11,26,['c1'],'Biggest clothing sale day of the year'],['New Year',0,1,['c3'],'New Year brunch'],['Back to school (NT, approx.)',0,27,['c1','c3'],'School uniforms basics, lunchbox snacks'],['Australia Day',0,26,['c3','c2'],'BBQ packs, long-weekend hours'],["Valentine's Day",1,14,['c1','c3'],'Couples offers'],['Territory Day',6,1,['c2','c3'],'Fireworks night snacks'],['EOFY',5,30,['c1'],'End of financial year sale'],['Darwin Festival (Aug, check dates)',7,8,['c3','c1'],'Event-goer offers']];
+  for(const [n,m,d,cs,idea] of fixed)for(const yy of [y,y+1])out.push({n,date:iso(new Date(yy,m,d)),cs,idea});
+  out.push({n:"Mother's Day",date:nth(4,0,2),cs:['c1','c3'],idea:'Gift sets, breakfast for mum'});out.push({n:'Black Friday',date:lastFri(10),cs:['c1'],idea:'Weekend-long sale'});
+  out.push({n:'Dashain & Tihar (Oct–Nov, check dates)',date:iso(new Date(y,9,1)),cs:['c2'],idea:'Festival rice, spices, sweets, puja items'});out.push({n:'Diwali (Oct–Nov, check date)',date:iso(new Date(y,9,20)),cs:['c2','c1'],idea:'Sweets, lights, festive outfits'});
+  out.push({n:'Dry season & Mindil markets start (late Apr)',date:iso(new Date(y+ (t.getMonth()>3?1:0),3,25)),cs:['c1','c3'],idea:'Market stall, sunset menu'});
+  const td=todayS(),lim=iso(addDays(t,60));return out.filter(e=>e.date>=td&&e.date<=lim).sort((a,b)=>a.date.localeCompare(b.date))}
+function season(){const m=new Date().getMonth();return m>=4&&m<=8?['Dry season','Busy tourist months, outdoor dining, markets. Push visitors and events.']:m===9||m===10?['Build-up','Hot and humid. Cold drinks, light clothing, home delivery.']:['Wet season','Storms keep people home. Push delivery, online orders and cosy indoor offers.']}
+const NAMES=['Ava','Jack','Sunita','Raj','Emily','Bishal','Chloe','Arjun','Mia','Kiran','Lucas','Anjali','Grace','Suman','Noah','Pooja','Ella','Ram','Zoe','Deepak','Isla','Sabina','Leo','Nisha','Ruby','Prakash','Ivy','Manisha','Harry','Sita','Oscar','Amrit','Lily','Gita','Max','Asha','Jade','Rohit','Hannah','Binod'];
+const SURN=['Taylor','Gurung','Singh','Smith','Thapa','Wong','Patel','Brown','Rai','Nguyen','Shrestha','Kumar','Wilson','Tamang','Lee'];
+const SUB=['Muirhead','Lyons','Casuarina','Nightcliff','Darwin City','Parap','Palmerston','Leanyer','Karama','Rapid Creek'];
+function seedMk(){const r=rng(7),pick=a=>a[Math.floor(r()*a.length)],t=new Date(),ex=n=>iso(addDays(t,n));
+  const customers=NAMES.map((n,i)=>{const nameS=SURN[i%SURN.length];const np=/Gurung|Thapa|Rai|Shrestha|Tamang/.test(nameS),in_=/Singh|Patel|Kumar/.test(nameS);
+    const cos=['c1','c2','c3'].filter(()=>r()<.45);if(!cos.length)cos.push(pick(['c1','c2','c3']));if(np&&!cos.includes('c2'))cos.push('c2');
+    return {id:'u'+i,name:n+' '+nameS,cos,suburb:pick(SUB),lang:np?'Nepali':in_?'Hindi':'English',email:r()<.75,sms:r()<.5,family:r()<.55,last:Math.floor(1+r()*110),spend:Math.round(40+r()*900)}});
+  const C=(id,co,name,ch,code,d0,d1,spend,reach,clicks,red,rev,src)=>({id,co,name,ch,code,start:ex(d0),end:ex(d1),spend,reach,clicks,red,rev,src});
+  const campaigns=[C('k1','c3','Arvo coffee + cake $8','SMS','ARVO8',-40,-33,12,180,64,41,520,'Autopilot'),C('k2','c2','Momo night kit 15% off','Instagram','MOMO15',-30,-23,40,3200,210,58,1740,'Manual'),
+    C('k3','c1','New dry-season linen drop','Instagram','LINEN10',-25,-18,60,5400,380,47,3290,'Manual'),C('k4','c2','We miss you – 10% back','Email','BACK10',-20,-13,0,96,38,17,690,'Autopilot'),
+    C('k5','c1','Katwal shoppers: 15% off Northline','Email','FAMILY15',-14,-7,0,140,52,19,1130,'Autopilot')];
+  const P=(co,ch,d,time,text,status,camp,lang)=>({id:uid(),co,ch,date:ex(d),time,text,status,camp:camp||'',lang:lang||'English'});
+  const posts=[P('c1','Instagram',-6,'18:00','New linen shirts just landed ☀️ Light, breezy, made for Darwin. Shop in store or online. #DarwinFashion #Northline','Posted','k3'),
+    P('c2','Facebook',-3,'17:00','Fresh gundruk and timur back in stock! Grab yours before the weekend 🙏 #KatwalStore #NepaliFood #Darwin','Posted'),
+    P('c3','Instagram',1,'07:00','Morning! ☕ Flat whites + banana bread all week. See you at Casuarina. #TopEndCafe #DarwinCoffee','Scheduled'),
+    P('c2','SMS',2,'16:30','Katwal Store: Momo Night kit 15% off today only with code MOMO15. Reply STOP to opt out.','Approved','','English'),
+    P('c1','Instagram',3,'10:00','Weekend fits 🔥 New arrivals this Saturday from 10am. #Northline #DarwinStyle','Draft'),
+    P('c3','Facebook',5,'11:00','Saturday brunch is back! Big breakfast + juice $24 🍳 #TopEndCafe','Draft')];
+  const rules=[{id:'r1',on:true,co:'c3',ifT:'slow',then:'sms',desc:'IF the café is quiet (50%+ below normal) for 2 hours AND 2+ staff are rostered → THEN send an SMS flash offer to opted-in customers within 5 km'},
+    {id:'r2',on:true,co:'c2',ifT:'expiry',then:'post',desc:'IF any stock expires within 5 days → THEN draft a clearance post (needs my approval)'},
+    {id:'r3',on:true,co:'all',ifT:'lapsed',then:'email',desc:'IF a customer hasn’t visited for 45+ days → THEN send a “we miss you” email with a 10% code'},
+    {id:'r4',on:false,co:'all',ifT:'review',then:'story',desc:'IF we get a new 5★ review → THEN turn it into an Instagram story (needs approval)'},
+    {id:'r5',on:true,co:'all',ifT:'understaffed',then:'pause',desc:'IF fewer than 2 staff are rostered during an expected rush → THEN pause that promo and warn the manager'}];
+  const stock=[{co:'c2',item:'Fresh paneer 1kg',qty:14,exp:ex(3)},{co:'c2',item:'Sel roti (weekend batch)',qty:30,exp:ex(1)},{co:'c2',item:'Frozen momo 50pc',qty:22,exp:ex(40)},{co:'c3',item:'Banana bread loaves',qty:9,exp:ex(2)},{co:'c2',item:'Gundruk 200g',qty:40,exp:ex(120)}];
+  return {customers,campaigns,posts,rules,stock,guard:{ask:true,maxWeek:2,quiet:true},log:[],brand:{c1:{tone:'Bold',tags:'#Northline #DarwinStyle'},c2:{tone:'Friendly',tags:'#KatwalStore #NepaliFood #Darwin'},c3:{tone:'Friendly',tags:'#TopEndCafe #DarwinCoffee'}}}}
+
+function opportunities(){const cs=scopeCos(),M=D.mk,ops=[];
+  for(const c of cs.filter(c=>OPEN[c])){const b=slowBlock(c),date=nextDateFor(b.i),on=staffOn(c,date,b.h,b.h+2);
+    ops.push({k:'slow',co:c,icon:'📉',title:`${DAYS[b.i]} ${hh(b.h)}–${hh(b.h+2)} is ${b.pct}% quieter than normal`,why:`You still have ${on} staff rostered then (${fmtD(date)}). Fill those quiet hours instead of paying for idle time.`,idea:c==='c3'?'Arvo coffee + cake $8':c==='c2'?'Happy hour: 10% off fresh items':'Midweek try-on: free gift with any purchase',ch:'SMS',date,time:pad(b.h-1)+':30',rush:[b.h,b.h+2],score:90})}
+  M.stock.filter(s=>cs.includes(s.co)).forEach(s=>{const d=(parse(s.exp)-parse(todayS()))/864e5;if(d<=5)ops.push({k:'stock',co:s.co,icon:'⏳',title:`${s.qty} × ${s.item} expire in ${Math.max(0,Math.round(d))} day${d>=1.5?'s':''}`,why:'Sell them before they go to waste. A clearance post usually beats throwing stock out.',idea:`${s.item} — 30% off today`,ch:'Instagram',date:todayS(),time:'15:00',score:85-d})});
+  events().forEach(e=>{const tc=e.cs.filter(c=>cs.includes(c));if(tc.length){const days=Math.round((parse(e.date)-parse(todayS()))/864e5);
+    ops.push({k:'event',co:tc[0],cos:tc,icon:'📅',title:`${e.n} in ${days} days`,why:`Idea: ${e.idea}. Start posting about 2 weeks before.`,idea:e.n+' special',ch:'Instagram',date:iso(addDays(parse(e.date),-Math.min(14,days))),time:'18:00',score:70-days/3})}});
+  const lapsed=M.customers.filter(u=>u.last>=45&&u.email&&u.cos.some(c=>cs.includes(c)));
+  if(lapsed.length)ops.push({k:'lapsed',co:cs[0],icon:'💌',title:`${lapsed.length} regular customers haven’t been back in 45+ days`,why:`Together they’ve spent ${money0(lapsed.reduce((a,u)=>a+u.spend,0))} with you. A win-back email is cheap and usually pays.`,idea:'We miss you — 10% off your next visit',ch:'Email',date:iso(addDays(new Date(),1)),time:'09:30',score:75});
+  if(cs.length>1){const pairs=[['c2','c1'],['c2','c3'],['c3','c1']];pairs.forEach(([a,b])=>{if(!cs.includes(a)||!cs.includes(b))return;const n=M.customers.filter(u=>u.family&&u.cos.includes(a)&&!u.cos.includes(b)).length;
+    if(n)ops.push({k:'cross',co:b,from:a,icon:'🔗',title:`${n} ${co(a).name} customers have never tried ${co(b).name}`,why:'They already trust you and agreed to hear from your business family. Only you can do this — you own both shops.',idea:`${co(a).name} shoppers: 15% off at ${co(b).name}`,ch:'Email',date:iso(addDays(new Date(),2)),time:'10:00',score:80})})}
+  const s=season();ops.push({k:'season',co:cs[0],icon:'🌦️',title:`It’s the ${s[0]} in Darwin`,why:s[1],idea:s[0]+' special',ch:'Instagram',date:iso(addDays(new Date(),1)),time:'17:30',score:40});
+  return ops.sort((a,b)=>b.score-a.score)}
+
+/* content generator (demo – real version uses the Claude API) */
+const EMO={c1:['🔥','✨','🛍️','☀️'],c2:['🙏','🌶️','🥟','🍚'],c3:['☕','🥐','🍳','🌴']};
+function writePosts(c,goal,offer,tone,langs,ch){const b=co(c),tags=(D.mk.brand[c]||{}).tags||'',e=EMO[c]||['✨'];const out=[];
+  const hooks={Friendly:['Hey Darwin!','Good news, friends!','You asked, we listened!'],Bold:['Big news.','Don’t miss this.','This week only.'],Premium:['Introducing','Thoughtfully made, just for you.','A little something special.']}[tone]||['Hi Darwin!'];
+  const ctas={Instagram:['Tap the link in bio.','See you in store!','Tag a friend who needs this.'],Facebook:['Share with someone who’d love it.','Come and say hi!','Comment below 👇'],Email:['Show this email in store.','Use the code at checkout.','Valid this week only.'],SMS:['Reply STOP to opt out.','Reply STOP to opt out.','Reply STOP to opt out.']}[ch]||['See you soon!'];
+  const g={'Special offer':offer||'10% off this week','New arrivals':offer||'new stock just landed','Event':offer||'join us this weekend','Win-back':offer||'we miss you — 10% off your next visit','Clearance':offer||'last chance, everything must go','Hiring':offer||'we’re hiring friendly people'}[goal];
+  if(langs.includes('English'))for(let i=0;i<3;i++){let t=ch==='SMS'?`${b.name}: ${g}. ${ctas[i]}`:`${hooks[i]} ${e[i%e.length]} ${b.name}: ${g}. ${ctas[i]}${ch==='Email'||ch==='SMS'?'':' '+tags}`;out.push({lang:'English',text:t})}
+  if(langs.includes('Nepali'))out.push({lang:'Nepali',text:`नमस्ते! 🙏 ${b.name} मा विशेष छुट: ${g}। आजै आउनुहोस्! धन्यवाद। ${ch==='SMS'?'Reply STOP to opt out.':tags}`});
+  if(langs.includes('Hindi'))out.push({lang:'Hindi',text:`नमस्ते! 🙏 ${b.name} में खास ऑफ़र: ${g}। आज ही आइए! धन्यवाद। ${ch==='SMS'?'Reply STOP to opt out.':tags}`});
+  return out}
+function bestTime(c,ch){if(ch==='Email')return 'Tue or Wed 9:30am';let best=null;for(let i=0;i<7;i++){const [a,b]=hoursOf(c,i);for(let h=a;h<b;h++){const v=traffic(c,i,h);if(!best||v>best.v)best={i,h,v}}}
+  return `${DAYS[best.i]} ~${hh(Math.max(0,best.h-2))} (2 hours before your busiest time, ${hh(best.h)})`}
+
+function rushCheck(p){if(!['SMS','Instagram','Facebook'].includes(p.ch)||!p.time||!OPEN[p.co])return null;const h=toMin(p.time)/60;const [a,b]=hoursOf(p.co,dayIdx(p.date));const from=Math.max(h,a),to=Math.min(h+3,b);if(to<=from)return null;
+  const n=staffOn(p.co,p.date,from,to);return {n,from,to,ok:n>=2}}
+function tickPosts(){const now=todayS()+' '+nowT();let ch=false;D.mk.posts.forEach(p=>{if(p.status==='Scheduled'&&p.date+' '+p.time<=now){p.status='Posted';ch=true;const k=D.mk.campaigns.find(x=>x.id===p.camp);if(k){k.reach+=p.ch==='SMS'?40:800;k.clicks+=p.ch==='SMS'?12:50}}});if(ch)save()}
+
+const MT=[['autopilot','🤖 Autopilot'],['studio','✍️ Studio'],['calendar','🗓️ Calendar'],['rules','⚙️ Rules'],['audience','👥 Audience'],['results','📊 Results']];
+V.marketing=()=>{if(!D.mk){D.mk=seedMk();save()}tickPosts();const t=sess.mtab||'autopilot';
+  return head('Marketing','Marketing that reads your roster, stock, sales and customers — across all your businesses.',coFilter())+
+  `<div class="tabs">${MT.map(([k,l])=>`<a href="javascript:void 0" class="${t===k?'on':''}" onclick="M.tab('${k}')">${l}</a>`).join('')}</div>`+MK[t]()};
+const MK={};
+MK.autopilot=()=>{const ops=opportunities(),s=season();
+  return `<div class="card mk-hero"><div><b>🤖 Autopilot found ${ops.length} opportunities</b><p class="small">It checks your sales pattern, roster, expiring stock, Darwin events &amp; season, lapsed customers and who shops at which of your businesses — then drafts the campaign for you. Nothing is sent without your OK.</p></div><span class="pill">${s[0]}</span></div>
+  <div class="grid g2" style="margin-top:14px">${ops.map((o,i)=>`<div class="card op"><div class="row" style="justify-content:space-between"><span class="pill">${o.icon} ${({slow:'Quiet hours',stock:'Expiring stock',event:'Event',lapsed:'Win-back',cross:'Cross-business',season:'Season'})[o.k]}</span><span class="small">${coDot(o.co)}</span></div>
+   <h3 style="margin-top:8px">${esc(o.title)}</h3><p class="small muted">${esc(o.why)}</p><p class="small">💡 <b>${esc(o.idea)}</b> · ${o.ch} · ${fmtD(o.date)} ${fmtT(o.time)}</p>
+   <div class="row"><button class="btn sm" onclick="M.draftOp(${i})">Draft campaign</button><button class="btn sm sec" onclick="M.studioFrom(${i})">Edit in Studio</button></div></div>`).join('')}</div>`};
+MK.studio=()=>{const f=sess.st||{co:scopeCos()[0],goal:'Special offer',offer:'',tone:(D.mk.brand[scopeCos()[0]]||{}).tone||'Friendly',langs:['English'],ch:'Instagram'};sess.st=f;const out=sess.stOut||[];
+  return `<div class="grid g2"><form class="card" onsubmit="event.preventDefault();M.gen(this)"><h2>✍️ Post writer</h2>
+  <label class="fl">Business</label><select class="f" name="co">${D.companies.filter(c=>scopeCos().includes(c.id)).map(c=>`<option value="${c.id}" ${c.id===f.co?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
+  <div class="row"><div style="flex:1"><label class="fl">Goal</label><select class="f" name="goal">${['Special offer','New arrivals','Event','Win-back','Clearance','Hiring'].map(g=>`<option ${g===f.goal?'selected':''}>${g}</option>`).join('')}</select></div>
+  <div style="flex:1"><label class="fl">Channel</label><select class="f" name="ch">${['Instagram','Facebook','Email','SMS'].map(g=>`<option ${g===f.ch?'selected':''}>${g}</option>`).join('')}</select></div></div>
+  <label class="fl">Offer / message</label><input class="f" name="offer" value="${esc(f.offer)}" placeholder="e.g. 20% off all momo kits this weekend">
+  <div class="row"><div style="flex:1"><label class="fl">Tone</label><select class="f" name="tone">${['Friendly','Bold','Premium'].map(g=>`<option ${g===f.tone?'selected':''}>${g}</option>`).join('')}</select></div>
+  <div style="flex:1"><label class="fl">Languages</label><div class="row" style="padding-top:6px">${['English','Nepali','Hindi'].map(l=>`<label class="small"><input type="checkbox" name="lang" value="${l}" ${f.langs.includes(l)?'checked':''}> ${l}</label>`).join('')}</div></div></div>
+  <button class="btn" style="margin-top:12px">✨ Write posts</button>
+  <p class="small muted">Best time to post: <b>${bestTime(f.co,f.ch)}</b> — worked out from this business's busy hours.</p>
+  <p class="small muted">Demo writer uses templates. The real version uses Claude to write fresh posts in your brand voice. Check Nepali/Hindi wording before posting.</p></form>
+  <div class="card"><h2>Drafts</h2>${out.length?out.map((o,i)=>`<div class="phone"><div class="ph-top">${coDot(f.co)} <span class="pill">${f.ch}</span> <span class="pill">${o.lang}</span></div><div class="ph-img" style="background:${co(f.co).color}">${esc(f.offer||f.goal)}</div><textarea class="f" rows="3" id="draft${i}">${esc(o.text)}</textarea>
+  <div class="row" style="margin-top:6px"><input type="date" class="f" id="dd${i}" value="${iso(addDays(new Date(),1))}" style="width:auto"><input type="time" class="f" id="dt${i}" value="${f.ch==='Email'?'09:30':'17:30'}" style="width:auto"><button class="btn sm" onclick="M.addDraft(${i})">Add to calendar</button><span class="small muted">${o.text.length} chars${f.ch==='SMS'&&o.text.length>160?' · over 1 SMS':''}</span></div></div>`).join(''):'<p class="muted">Fill in the form and press “Write posts”.</p>'}</div></div>`};
+MK.calendar=()=>{const cs=scopeCos(),from=iso(addDays(new Date(),-7)),list=D.mk.posts.filter(p=>cs.includes(p.co)&&p.date>=from).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));const days=[...new Set(list.map(p=>p.date))];
+  const ICON={Instagram:'📸',Facebook:'📘',Email:'📧',SMS:'💬'};const pend=list.filter(p=>p.status==='Draft'||p.status==='Approved').length;
+  return `<div class="row" style="justify-content:space-between;margin-bottom:10px"><p class="small muted">Draft → Approved → Scheduled → Posted. Posts with a promo are checked against the roster for the 3 hours after they go out.</p><button class="btn sm" ${pend?'':'disabled'} onclick="M.scheduleAll()">Approve &amp; schedule all (${pend})</button></div>`+
+  (days.map(d=>`<h3 style="margin:14px 0 6px">${fmtD(d)}${d===todayS()?' · Today':''}</h3>${list.filter(p=>p.date===d).map(p=>{const rc=rushCheck(p);return `<div class="card post" style="border-left:4px solid ${co(p.co).color}"><div class="row" style="justify-content:space-between"><span>${ICON[p.ch]||''} <b>${p.ch}</b> · ${fmtT(p.time)} · ${coDot(p.co)} ${p.lang!=='English'?`<span class="pill">${p.lang}</span>`:''}</span><span class="pill ${p.status==='Posted'?'ok':p.status==='Scheduled'?'ok':p.status==='Approved'?'':'warn'}">${p.status}</span></div>
+   <p style="margin:8px 0">${esc(p.text)}</p>${rc&&p.status!=='Posted'?`<p class="small ${rc.ok?'':'warnline'}">${rc.ok?'✅':'⚠️'} ${rc.n} staff rostered ${hh(rc.from)}–${hh(rc.to)}${rc.ok?'':' — expect a rush with too few staff. Add a shift or move this post.'}${rc.ok?'':` <a href="#roster" onclick="M.rco('${p.co}')">Open roster</a>`}</p>`:''}
+   ${p.status==='Posted'?'':`<div class="row">${p.status==='Draft'?`<button class="btn sm ok" onclick="M.st('${p.id}','Approved')">Approve</button>`:''}${p.status==='Approved'?`<button class="btn sm" onclick="M.st('${p.id}','Scheduled')">Schedule</button>`:''}<button class="btn sm sec" onclick="M.edit('${p.id}')">Edit</button><button class="btn sm sec" onclick="M.del('${p.id}')">Delete</button></div>`}</div>`}).join('')}`).join('')||'<p class="muted">No posts yet. Try Autopilot or Studio.</p>')};
+MK.rules=()=>{const g=D.mk.guard;return `<div class="grid g2"><div class="card"><h2>⚙️ Autopilot rules</h2>${D.mk.rules.map(r=>`<div class="alert"><label class="sw2"><input type="checkbox" ${r.on?'checked':''} onchange="M.rule('${r.id}',this.checked)"><span></span></label><span style="flex:1"><span class="small">${r.co==='all'?'All businesses':coDot(r.co)}</span><br>${esc(r.desc)}</span></div>`).join('')}
+  <button class="btn" style="margin-top:10px" onclick="M.run()">▶ Run autopilot now (simulation)</button></div>
+  <div class="card"><h2>🛡️ Guardrails</h2><label class="alert"><input type="checkbox" ${g.ask?'checked':''} onchange="M.g('ask',this.checked)"> Always ask me before anything is sent</label>
+  <label class="alert"><input type="checkbox" ${g.quiet?'checked':''} onchange="M.g('quiet',this.checked)"> Quiet hours — no SMS 9pm–8am</label>
+  <div class="alert">Max messages per customer per week <input class="f" type="number" min="1" max="7" value="${g.maxWeek}" style="width:70px" onchange="M.g('maxWeek',+this.value)"></div>
+  <p class="small muted">Only people who said yes get messages, and every email/SMS has an unsubscribe — required under Australia's Spam Act.</p>
+  <h2 style="margin-top:14px">Activity log</h2>${D.mk.log.slice(-12).reverse().map(l=>`<div class="small alert"><span class="muted">${esc(l.t)}</span><span>${esc(l.m)}</span></div>`).join('')||'<p class="muted small">Run autopilot to see what it would do.</p>'}</div></div>`};
+MK.audience=()=>{const cs=scopeCos(),U=D.mk.customers.filter(u=>u.cos.some(c=>cs.includes(c)));const seg=sess.seg||'All';
+  const SEG={All:u=>true,'Opted-in (email)':u=>u.email,'Opted-in (SMS)':u=>u.sms,'Lapsed 45+ days':u=>u.last>=45,'Big spenders ($500+)':u=>u.spend>=500,'Nepali speakers':u=>u.lang==='Nepali','Hindi speakers':u=>u.lang==='Hindi','Shop at 2+ of your businesses':u=>u.cos.length>1};
+  const list=U.filter(SEG[seg]);
+  return `<div class="row" style="margin-bottom:12px">${Object.keys(SEG).map(k=>`<button class="btn sm ${k===seg?'':'sec'}" onclick="M.seg('${k}')">${k} (${U.filter(SEG[k]).length})</button>`).join('')}</div>
+  <div class="card tw"><table><tr><th>Customer</th><th>Shops at</th><th>Suburb</th><th>Language</th><th>Last visit</th><th class="right">Spend</th><th>Email</th><th>SMS</th><th>Business family</th></tr>${list.map(u=>`<tr><td>${esc(u.name)}</td><td>${u.cos.map(c=>`<span class="dot" title="${esc(co(c).name)}" style="background:${co(c).color}"></span>`).join('')}</td><td>${esc(u.suburb)}</td><td>${u.lang}</td><td>${u.last} days ago</td><td class="right">${money0(u.spend)}</td>
+  ${['email','sms','family'].map(k=>`<td><input type="checkbox" ${u[k]?'checked':''} onchange="M.consent('${u.id}','${k}',this.checked)"></td>`).join('')}</tr>`).join('')}</table></div>
+  <p class="small muted">“Business family” = the customer agreed to hear offers from all your businesses — this powers cross-business campaigns. Made-up demo customers.</p>`};
+MK.results=()=>{const cs=scopeCos(),K=D.mk.campaigns.filter(k=>cs.includes(k.co));const T=K.reduce((a,k)=>({s:a.s+k.spend,r:a.r+k.rev,red:a.red+k.red,reach:a.reach+k.reach}),{s:0,r:0,red:0,reach:0});const mx=Math.max(1,...K.map(k=>k.rev));
+  const by={};K.forEach(k=>{by[k.ch]=by[k.ch]||{r:0,s:0};by[k.ch].r+=k.rev;by[k.ch].s+=k.spend});const bestCh=Object.entries(by).sort((a,b)=>b[1].r-a[1].r)[0];
+  const auto=K.filter(k=>k.src==='Autopilot').reduce((a,k)=>a+k.rev,0);
+  return `<div class="grid g4" style="margin-bottom:14px"><div class="card stat"><span>People reached</span><b>${T.reach.toLocaleString()}</b></div><div class="card stat"><span>Codes redeemed</span><b>${T.red}</b></div><div class="card stat"><span>Sales from campaigns</span><b>${money0(T.r)}</b></div><div class="card stat"><span>Ad spend</span><b>${money0(T.s)}</b></div>
+  <div class="card stat"><span>Return per $1 spent</span><b>${T.s?'$'+(T.r/T.s).toFixed(0):'—'}</b></div><div class="card stat"><span>Best channel</span><b style="font-size:18px">${bestCh?bestCh[0]:'—'}</b></div><div class="card stat"><span>Sales from Autopilot ideas</span><b>${money0(auto)}</b></div></div>
+  <div class="card tw"><h2>Campaigns</h2><table><tr><th>Campaign</th><th>Business</th><th>Channel</th><th>Code</th><th class="right">Reach</th><th class="right">Clicks</th><th class="right">Redeemed</th><th>Sales</th></tr>${K.map(k=>`<tr><td><b>${esc(k.name)}</b><br><span class="small muted">${fmtD(k.start)} – ${fmtD(k.end)} · ${k.src}</span></td><td>${coDot(k.co)}</td><td>${k.ch}</td><td><code>${esc(k.code)}</code></td><td class="right">${k.reach}</td><td class="right">${k.clicks}</td><td class="right">${k.red}</td><td style="min-width:160px"><div class="bar" style="width:${k.rev/mx*100}%"></div><span class="small">${money0(k.rev)}</span></td></tr>`).join('')}</table></div>
+  <p class="small muted">Each campaign gets its own promo code, so you can see exactly which post brought in which sale. Demo numbers.</p>`};
+
+function mlog(m){D.mk.log.push({t:new Date().toLocaleString('en-AU',{weekday:'short',hour:'numeric',minute:'2-digit'}),m})}
+const codeFor=s=>(s.replace(/[^A-Za-z]/g,'').slice(0,6)+Math.floor(10+Math.random()*89)).toUpperCase();
+window.M={
+ tab:k=>{sess.mtab=k;route()},
+ rco:c=>{sess.rco=c;saveSess()},
+ draftOp:i=>{const o=opportunities()[i];const code=codeFor(o.idea);const k={id:'k'+uid(),co:o.co,name:o.idea,ch:o.ch,code,start:o.date,end:iso(addDays(parse(o.date),7)),spend:0,reach:0,clicks:0,red:0,rev:0,src:'Autopilot'};D.mk.campaigns.unshift(k);
+  const u=D.mk.customers.filter(x=>x.cos.includes(o.from||o.co));const langs=['English'];if(u.some(x=>x.lang==='Nepali'))langs.push('Nepali');if(u.some(x=>x.lang==='Hindi'))langs.push('Hindi');
+  const ch=o.ch;writePosts(o.co,o.k==='stock'?'Clearance':o.k==='lapsed'?'Win-back':o.k==='event'?'Event':'Special offer',o.idea+` (code ${code})`,(D.mk.brand[o.co]||{}).tone||'Friendly',ch==='SMS'?['English']:langs,ch).filter((x,j)=>x.lang!=='English'||j===0)
+   .forEach(x=>D.mk.posts.push({id:uid(),co:o.co,ch,date:o.date,time:o.time,text:x.text,status:'Draft',camp:k.id,lang:x.lang}));
+  mlog(`Drafted “${o.idea}” for ${co(o.co).name}`);save();sess.mtab='calendar';toast('Campaign drafted with code '+code+' — review it in Calendar');route()},
+ studioFrom:i=>{const o=opportunities()[i];sess.st={co:o.co,goal:o.k==='stock'?'Clearance':o.k==='lapsed'?'Win-back':o.k==='event'?'Event':'Special offer',offer:o.idea,tone:(D.mk.brand[o.co]||{}).tone||'Friendly',langs:['English','Nepali'],ch:o.ch};sess.stOut=null;sess.mtab='studio';route()},
+ gen:f=>{const fd=new FormData(f);const v={co:fd.get('co'),goal:fd.get('goal'),offer:fd.get('offer'),tone:fd.get('tone'),ch:fd.get('ch'),langs:fd.getAll('lang')};if(!v.langs.length)v.langs=['English'];sess.st=v;sess.stOut=writePosts(v.co,v.goal,v.offer,v.tone,v.langs,v.ch);route()},
+ addDraft:i=>{const f=sess.st;D.mk.posts.push({id:uid(),co:f.co,ch:f.ch,date:$('#dd'+i).value,time:$('#dt'+i).value,text:$('#draft'+i).value,status:'Draft',camp:'',lang:sess.stOut[i].lang});save();toast('Added to calendar as a draft')},
+ st:(id,s)=>{const p=D.mk.posts.find(x=>x.id===id);const rc=rushCheck(p);if(s==='Scheduled'&&rc&&!rc.ok&&!confirm(`Only ${rc.n} staff rostered during the expected rush. Schedule anyway?`))return;p.status=s;mlog(`${s}: ${p.ch} post for ${co(p.co).name}`);save();route()},
+ scheduleAll:()=>{const cs=scopeCos();let n=0,w=0;D.mk.posts.forEach(p=>{if(cs.includes(p.co)&&(p.status==='Draft'||p.status==='Approved')){const rc=rushCheck(p);if(rc&&!rc.ok){p.status='Approved';w++}else{p.status='Scheduled';n++}}});save();toast(`${n} scheduled${w?` · ${w} held back — not enough staff rostered`:''}`);route()},
+ edit:id=>{const p=D.mk.posts.find(x=>x.id===id);modal(`<h2>Edit post</h2><form onsubmit="event.preventDefault();M.saveEdit('${id}',this)"><textarea class="f" name="text" rows="5">${esc(p.text)}</textarea><div class="row"><div style="flex:1"><label class="fl">Date</label><input class="f" type="date" name="date" value="${p.date}"></div><div style="flex:1"><label class="fl">Time</label><input class="f" type="time" name="time" value="${p.time}"></div></div><button class="btn" style="margin-top:12px">Save</button></form>`)},
+ saveEdit:(id,f)=>{Object.assign(D.mk.posts.find(x=>x.id===id),formData(f),{status:'Draft'});save();closeM();route()},
+ del:id=>{D.mk.posts=D.mk.posts.filter(x=>x.id!==id);save();route()},
+ rule:(id,on)=>{D.mk.rules.find(r=>r.id===id).on=on;save();toast(on?'Rule on':'Rule off')},
+ g:(k,v)=>{D.mk.guard[k]=v;save()},
+ run:()=>{const cs=scopeCos(),R=D.mk.rules.filter(r=>r.on),g=D.mk.guard;let acts=0;
+  R.forEach(r=>{const tc=r.co==='all'?cs:cs.filter(c=>c===r.co);tc.forEach(c=>{
+   if(r.ifT==='slow'&&OPEN[c]){const b=slowBlock(c),d=nextDateFor(b.i),n=staffOn(c,d,b.h,b.h+2),aud=D.mk.customers.filter(u=>u.sms&&u.cos.includes(c)).length;
+     if(n>=2){mlog(`${co(c).name}: quiet ${DAYS[b.i]} ${hh(b.h)}–${hh(b.h+2)} with ${n} staff on → ${g.ask?'drafted':'would send'} SMS flash offer to ${aud} opted-in customers`);D.mk.posts.push({id:uid(),co:c,ch:'SMS',date:d,time:pad(b.h-1)+':30',text:`${co(c).name}: quiet-hour special today ${hh(b.h)}–${hh(b.h+2)} — show this SMS for 15% off. Reply STOP to opt out.`,status:'Draft',camp:'',lang:'English'});acts++}
+     else mlog(`${co(c).name}: quiet period found but only ${n} staff on — skipped`)}
+   if(r.ifT==='expiry')D.mk.stock.filter(s=>s.co===c&&(parse(s.exp)-parse(todayS()))/864e5<=5).forEach(s=>{mlog(`${co(c).name}: ${s.item} expiring → drafted clearance post`);D.mk.posts.push({id:uid(),co:c,ch:'Instagram',date:todayS(),time:'15:00',text:`Last chance! ${s.item} 30% off today only ${EMO[c]?.[0]||''} ${(D.mk.brand[c]||{}).tags||''}`,status:'Draft',camp:'',lang:'English'});acts++});
+   if(r.ifT==='understaffed')D.mk.posts.filter(p=>p.co===c&&(p.status==='Scheduled'||p.status==='Approved')).forEach(p=>{const rc=rushCheck(p);if(rc&&!rc.ok){p.status='Approved';mlog(`${co(c).name}: paused ${p.ch} post on ${fmtD(p.date)} — only ${rc.n} staff rostered`);acts++}});
+  });
+  if(r.ifT==='lapsed'){const L=D.mk.customers.filter(u=>u.last>=45&&u.email&&u.cos.some(c=>cs.includes(c)));if(L.length){mlog(`${g.ask?'Drafted':'Would send'} win-back email to ${L.length} lapsed customers (code BACK10)`);acts++}}
+  if(r.ifT==='review'){mlog('Checked reviews — no new 5★ reviews (demo)')}});
+  if(!acts)mlog('Nothing needed right now');save();toast(`Autopilot ran — ${acts} action${acts===1?'':'s'}. See the log.`);route()},
+ seg:k=>{sess.seg=k;route()},
+ consent:(id,k,v)=>{D.mk.customers.find(u=>u.id===id)[k]=v;save();toast(v?'Opted in':'Unsubscribed')}
+};
 
 /* ---------- router ---------- */
 function route(){let r=(location.hash||'').slice(1)||(sess.role==='staff'?'me':'dashboard');

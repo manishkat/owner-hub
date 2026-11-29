@@ -75,3 +75,13 @@ th{font-size:11px;text-transform:uppercase;color:var(--mut);letter-spacing:.04em
 }
 .mob-role{display:none;gap:6px;margin-bottom:12px}
 @media print{.side,.bnav,.demo-bar,.noprint{display:none!important}.main{padding:0}.card{border:0}}
+/* marketing */
+.mk-hero{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;background:linear-gradient(135deg,#123C69,#5B2C83);color:#fff;border:0}.mk-hero .pill{background:rgba(255,255,255,.2);color:#fff}
+.op h3{font-size:15px}.post p{white-space:pre-wrap}
+.phone{border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:12px;background:#FAFBFD}
+.ph-top{display:flex;gap:6px;align-items:center;font-size:12px;margin-bottom:6px}
+.ph-img{height:90px;border-radius:10px;color:#fff;display:grid;place-items:center;font-weight:800;font-size:16px;text-align:center;padding:8px;margin-bottom:6px}
+.warnline{background:var(--warnb);color:var(--warn);padding:6px 8px;border-radius:8px}
+.sw2{position:relative;width:38px;height:22px;flex:none}.sw2 input{opacity:0;width:0;height:0}.sw2 span{position:absolute;inset:0;background:#CBD3DF;border-radius:99px;cursor:pointer;transition:.2s}
+.sw2 span:before{content:'';position:absolute;width:16px;height:16px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}.sw2 input:checked+span{background:var(--ok)}.sw2 input:checked+span:before{transform:translateX(16px)}
+code{background:#EEF2F7;padding:1px 6px;border-radius:6px;font-size:12px}
