@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Owner Hub — run all your businesses in one place</title>
+<meta name="description" content="Demo owner hub: companies, staff, hiring, rosters, timesheets, pay, money and documents.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23123C69'/><text x='32' y='43' font-size='32' text-anchor='middle' fill='white' font-family='Arial' font-weight='700'>OH</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="demo-bar">DEMO — all businesses, people and numbers are made up. Data is saved only in this browser. <button id="reset" class="linkbtn">Reset demo data</button></div>
+<div class="shell">
+  <aside class="side" id="side">
+    <div class="brand"><span class="logo">OH</span><div><b>Owner Hub</b><small id="whoLabel">Owner view</small></div></div>
+    <label class="lbl">Viewing as</label>
+    <select id="role" class="sel">
+      <option value="owner">Owner — all companies</option>
+      <option value="manager">Manager</option>
+      <option value="staff">Staff member</option>
+    </select>
+    <select id="who" class="sel" hidden></select>
+    <nav id="nav"></nav>
+    <a class="careers-link" href="#careers" target="_blank">Public careers page ↗</a>
+  </aside>
+  <main id="app" class="main"></main>
+</div>
+<nav class="bnav" id="bnav"></nav>
+<div id="modal" class="modal" hidden><div class="mbox"><button class="mx" id="mx" aria-label="Close">×</button><div id="mbody"></div></div></div>
+<div id="toast" class="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
